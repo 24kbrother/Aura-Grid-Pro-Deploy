@@ -26,6 +26,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 8500
+      HTTPS_PORT: 8443
+      RUNTIME_MODE: bridge
       REDIS_URL: redis://redis:6379
       DATABASE_URL: file:/app/prisma/data/prod.db
       FLOORPLANS_DIR: /app/floorplans
@@ -39,6 +41,7 @@ services:
 
     ports:
       - "8125:8500"
+      - "18443:8443"
     networks:
       - aura-pro-internal
     depends_on:

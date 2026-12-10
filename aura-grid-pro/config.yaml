@@ -20,8 +20,10 @@ panel_title: "Aura Grid"
 # 局域网访问与 App 直连端口 (默认 8125，用户可在 HA「配置」面板自由自定义)
 ports:
   8500/tcp: 8125
+  8443/tcp: null
 ports_description:
   8500/tcp: "Aura Grid 局域网访问与 App 直连端口 (默认 8125，冲突可自由修改)"
+  8443/tcp: "Aura Grid HTTPS 语音网关接入端口 (可选，默认关闭；使用悟空语音时可设为 18443)"
 
 # 用户配置预设
 options:
@@ -47,5 +49,6 @@ environment:
   HA_APP_MODE: "true"
   NODE_ENV: "production"
   PORT: "8500"
+  HTTPS_PORT: "8443"
   REDIS_URL: "redis://127.0.0.1:6379"
   DATABASE_URL: "file:/data/prod.db"

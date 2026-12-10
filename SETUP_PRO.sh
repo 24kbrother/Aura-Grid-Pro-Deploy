@@ -73,6 +73,32 @@ ask_user() {
     echo "${val:-$default_val}"
 }
 
+# 检查宿主机 TCP 端口是否空闲 (0=空闲可用, 1=已被占用)
+check_port_free() {
+    local port="$1"
+    if command -v ss >/dev/null 2>&1; then
+        if ss -tln 2>/dev/null | awk 'NR>1 {print $4}' | grep -qE "(^|:)${port}$"; then
+            return 1
+        fi
+        return 0
+    elif command -v lsof >/dev/null 2>&1; then
+        if lsof -iTCP:"$port" -sTCP:LISTEN -P -n >/dev/null 2>&1; then
+            return 1
+        fi
+        return 0
+    elif command -v netstat >/dev/null 2>&1; then
+        if netstat -tln 2>/dev/null | awk '{print $4}' | grep -qE "(^|:)${port}$"; then
+            return 1
+        fi
+        return 0
+    else
+        if (echo >/dev/tcp/127.0.0.1/"$port") >/dev/null 2>&1; then
+            return 1
+        fi
+        return 0
+    fi
+}
+
 # 同步固化/就地刷新本地专属更新脚本 UPDATE_PRO.sh (原子替换，杜绝执行期自身截断)
 write_local_updater() {
     local target_dir="$1"
@@ -434,7 +460,7 @@ if [ "$IS_VALID_EXISTING_PRO" = "true" ]; then
 fi
 
 # 4. 全新安装流程：Step 1 镜像下载源选择
-print_msg "${YELLOW}[1/2] 请选择镜像下载通道 (Download Mirror):${NC}"
+print_msg "${YELLOW}[1/3] 请选择镜像下载通道 (Download Mirror):${NC}"
 print_msg "  ${CYAN}[1] 阿里云国内极速通道${NC} (推荐: 国内服务器、极空间/群晖/飞牛等 NAS 环境) [默认]"
 print_msg "  ${CYAN}[2] GitHub 官方通道${NC} (推荐: 海外 VPS、已配置代理环境)"
 print_msg " ------------------------------------------------------------------"
@@ -448,7 +474,7 @@ else
 fi
 
 # 5. 全新安装流程：Step 2 网络运行模式选择
-print_msg "${YELLOW}[2/2] 请选择网络运行模式 (Network Mode):${NC}"
+print_msg "${YELLOW}[2/3] 请选择网络运行模式 (Network Mode):${NC}"
 print_msg "  ${CYAN}[1] Host 宿主直通模式${NC} (推荐: 开启 mDNS 毫秒级探活，手机 App 免配置秒连) [默认]"
 print_msg "  ${CYAN}[2] Bridge 桥接隔离模式${NC} (传统端口映射 8125，隔离度高；手机端需手动输入 IP)"
 print_msg " ------------------------------------------------------------------"
@@ -459,6 +485,44 @@ if [ "$NET_CHOICE" != "2" ]; then
     print_msg "${GREEN}[+] 已选择: Host 宿主直通模式 (mDNS 局域网探活已激活)${NC}\n"
 else
     print_msg "${GREEN}[+] 已选择: Bridge 桥接隔离模式${NC}\n"
+fi
+
+# 5.5 全新安装流程：Step 3 可选 HTTPS 加密端口配置
+print_msg "${YELLOW}[3/3] 是否开启内置 HTTPS 加密端口? (可选配置)${NC}"
+print_msg "  ${CYAN}说明:${NC} 仅在需要接入【智能音箱语音网关 (Voice_bridge)】或浏览器语音调试时才需要 HTTPS。"
+print_msg "        常规管理面板、手机 App 与出站型 MCP 工具使用 HTTP 8125 即可，无需开启。"
+print_msg "        若暂不开启，后期可随时取消 docker-compose.yml 中对应行前的 # 注释来启用。"
+print_msg " ------------------------------------------------------------------"
+ENABLE_HTTPS="false"
+CHOSEN_HTTPS_PORT="0"
+HTTPS_CHOICE=$(ask_user "是否现在启用 HTTPS 端口? [y/N] (直接回车默认: N): " "N")
+
+if [ "$HTTPS_CHOICE" = "y" ] || [ "$HTTPS_CHOICE" = "Y" ]; then
+    while true; do
+        INPUT_HTTPS_PORT=$(ask_user "请输入 HTTPS 监听端口号 (推荐 18443，输入 0 跳过暂不开启) [默认: 18443]: " "18443")
+        if [ "$INPUT_HTTPS_PORT" = "0" ]; then
+            print_msg "${GREEN}[+] 已跳过 HTTPS 配置 (已保留注释模板，后期可随时开启)${NC}\n"
+            break
+        fi
+        if ! echo "$INPUT_HTTPS_PORT" | grep -qE '^[0-9]+$' || [ "$INPUT_HTTPS_PORT" -lt 1 ] || [ "$INPUT_HTTPS_PORT" -gt 65535 ]; then
+            print_msg "${RED}[!] 端口号无效，请输入 1-65535 之间的数字 (或输入 0 跳过)。${NC}"
+            continue
+        fi
+        if [ "$INPUT_HTTPS_PORT" = "8125" ] || [ "$INPUT_HTTPS_PORT" = "6379" ]; then
+            print_msg "${RED}[!] 端口 ${INPUT_HTTPS_PORT} 与主服务或 Redis 冲突，请更换其他端口。${NC}"
+            continue
+        fi
+        if check_port_free "$INPUT_HTTPS_PORT"; then
+            ENABLE_HTTPS="true"
+            CHOSEN_HTTPS_PORT="$INPUT_HTTPS_PORT"
+            print_msg "${GREEN}[+] 端口 ${CHOSEN_HTTPS_PORT} 检测空闲可用，已启用内置 HTTPS 端口。${NC}\n"
+            break
+        else
+            print_msg "${YELLOW}[!] 端口 ${INPUT_HTTPS_PORT} 已被宿主机其他服务占用，请更换端口 (或输入 0 跳过)。${NC}"
+        fi
+    done
+else
+    print_msg "${GREEN}[+] 暂不开启 HTTPS (已保留注释模板，后期可随时修改 docker-compose.yml 开启)${NC}\n"
 fi
 
 # 6. 状态嗅探与环境动态决策 (跨代 Lite 无损升级 vs 全新首装目录规划)
@@ -572,9 +636,18 @@ print_msg "${BLUE}[*] 正在生成 Docker Compose 编排文件...${NC}"
 
 # 动态生成新实例专属 32 位安全 JWT_SECRET（安全加固 SEC-01，杜绝共享弱口令）
 PRO_JWT_SECRET=$(openssl rand -hex 20 2>/dev/null || cat /dev/urandom | tr -dc 'a-zA-Z0-9' | head -c 32 || echo "aura-pro-sec-$(date +%s)-$RANDOM")
+DETECTED_LAN_IP=$(ip route get 1.1.1.1 2>/dev/null | awk '{print $7}')
+[ -z "$DETECTED_LAN_IP" ] && DETECTED_LAN_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 
 if [ "$NET_CHOICE" = "1" ]; then
     # 【模式 1】Host 直通模式 (推荐: mDNS 毫秒级广播探活 + 127.0.0.1 Redis 保护)
+    if [ "$ENABLE_HTTPS" = "true" ]; then
+        HOST_HTTPS_ENV_BLOCK="      - HTTPS_PORT=${CHOSEN_HTTPS_PORT}"
+    else
+        HOST_HTTPS_ENV_BLOCK="      - HTTPS_PORT=0
+      # 如需后期启用 HTTPS（智能音箱配对），取消下面这行注释并执行 docker compose up -d 即可:
+      # - HTTPS_PORT=18443"
+    fi
     cat <<EOF > "$WORKDIR/docker-compose.yml"
 services:
   redis:
@@ -597,6 +670,8 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=8125
+${HOST_HTTPS_ENV_BLOCK}
+      - RUNTIME_MODE=host
       - REDIS_URL=redis://127.0.0.1:6379
       - DATABASE_URL=file:/app/prisma/data/prod.db
       - FLOORPLANS_DIR=/app/floorplans
@@ -618,7 +693,13 @@ volumes:
     name: aura-redis-pro-data
 EOF
 else
-    # 【模式 2】Bridge 桥接模式 (传统隔离，8125 端口映射)
+    if [ "$ENABLE_HTTPS" = "true" ]; then
+        BRIDGE_HTTPS_PORT_LINE="      - \"${CHOSEN_HTTPS_PORT}:8443\""
+    else
+        BRIDGE_HTTPS_PORT_LINE="      # 如需后期启用 HTTPS（智能音箱配对），取消下面这行注释并执行 docker compose up -d 即可:
+      # - \"18443:8443\""
+    fi
+    # 【模式 2】Bridge 桥接模式 (传统隔离，8125 HTTP + 可选 HTTPS 端口映射)
     cat <<EOF > "$WORKDIR/docker-compose.yml"
 services:
   redis:
@@ -638,12 +719,16 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=8500
+      - HTTPS_PORT=8443
+      - RUNTIME_MODE=bridge
+      - HTTPS_SAN_IPS=${DETECTED_LAN_IP}
       - REDIS_URL=redis://redis:6379
       - DATABASE_URL=file:/app/prisma/data/prod.db
       - FLOORPLANS_DIR=/app/floorplans
       - JWT_SECRET=${PRO_JWT_SECRET}
     ports:
       - "8125:8500"
+${BRIDGE_HTTPS_PORT_LINE}
     volumes:
       - ./data:/app/prisma/data
       - ./floorplans:/app/floorplans
@@ -723,6 +808,11 @@ print_msg "\n${GREEN}==================================================${NC}"
 print_msg "[SUCCESS] Aura Grid Pro 部署完成！"
 print_msg "--------------------------------------------------"
 print_msg "  访问入口: ${BLUE}http://${IP_ADDR}:8125${NC}"
+if [ "$ENABLE_HTTPS" = "true" ]; then
+    print_msg "  语音HTTPS: ${BLUE}https://${IP_ADDR}:${CHOSEN_HTTPS_PORT}${NC} (用于智能音箱配对)"
+else
+    print_msg "  语音HTTPS: ${YELLOW}未启用${NC} (如需接入音箱，可在 docker-compose.yml 取消注释后重启)"
+fi
 print_msg "  安装目录: ${BLUE}${WORKDIR}${NC}"
 if [ "$NET_CHOICE" = "1" ]; then
     print_msg "  网络模式: ${GREEN}Host 直通模式${NC} (mDNS 探活已激活，手机 App 局域网秒连)"
