@@ -1,30 +1,13 @@
 # Changelog
 
-## 1.9.27-pro (2026-12-08)
+## 1.9.28-pro (2026-12-11)
 
-Aura Grid Pro 1.9.27 是自 1.9.24-pro 以来的累计更新，涵盖语音网关管理、影视联动、移动端首页配置和四套界面配色。
-
-### 功能升级
-
-- **语音网关与唤醒词**。可在网页端管理语音网关，使用一次性连接码完成配对，并在切换前核对候选网关的词表。支持查看已配对音箱、编辑 BOX-3 的多组唤醒词，以及通过语音添加唤醒词并下发更新。
-- **模型与语音**。新增独立语音模型配置和试听入口，支持阿里云百炼 TTS。对话模型可在保存前测试当前连接配置。
-- **影视联动**。接入影视 MCP，支持语音搜索、查询下载和在授权后提交下载。下载完成并在 Emby 可见后，按发起账号或音箱绑定关系发送通知。管理员可逐台配置已配对音箱的下载权限。
-- **联网搜索**。MCP 工具支持配置搜索接口、测试草稿配置和恢复默认接口。
-- **移动端首页**。增加竖屏首页布局配置，支持调整房间及首页模块。
-
-### 界面改进与修复
-
-- 曜石冰蓝、陶瓷白·钴蓝、曜石·信号橙和曜石琥珀同步覆盖横屏设置、首页、导航、安防、通知抽屉、消息详情、常用设备快捷组及全屏代码工作台。
-- 提高推送通知规则和高级设置的文字、状态与操作控件辨识度，简化备份弹窗的按钮文字和排版。
-- 调整户型图设备控制弹窗定位。已登录的普通成员和管理员均可从 App 横屏设置侧栏打开原生 App 设置，并修复桥接调用超时后重复触发的问题。
-
-### 升级提示
-
-此版本包含影视下载授权与通知记录相关的 SQLite 迁移。升级前请备份数据库和持久化数据，并确认数据盘留有空间供启动备份和迁移使用。
-
-容器镜像支持 `linux/amd64` 和 `linux/arm64`。Docker 与 Home Assistant 加载项均可使用版本标签 `v1.9.27-pro`，加载项使用对应的无 `v` 标签。GHCR 与阿里云 ACR 的 `latest` 已同步至本版。
-
-双架构清单摘要 `sha256:d287cc0fd80714d316eb49e7e7864232c1bfbdc80e44a2954a82c3a6830c3974`。
+### Improvements & Fixes
+- Added native dual-stack HTTP + HTTPS Socket.IO support (`8443/tcp` optional port mapping) with persistent self-signed SAN certificates and zero-downtime TLS reload.
+- Added TV and Music MCP tools support, subscription verification, and ordinal fallback handling.
+- Expanded built-in SVG icon presets with 8 dual-state floor-heating valve sets (16 icons) and 18 climate icons.
+- Refined Pro Settings layouts, single-column panels, media/device/account dialogs, butler behavior switches, and collapsible voice TLS credentials card.
+- Aligned offline device counts and diagnostics with monitored entities and deduplicated cross-floor entities.
 
 ## 1.9.24-pro (2026-11-28)
 
