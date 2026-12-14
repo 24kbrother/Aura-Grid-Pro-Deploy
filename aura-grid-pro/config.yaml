@@ -31,10 +31,10 @@ options:
   video_mcp_url: ""
   video_mcp_token: ""
 
-# 配置架构 (password? 开启原生密码圆点脱敏遮罩与小眼睛明密文切换)
+# 配置架构 (password? 开启原生密码圆点脱敏遮罩与小眼睛明密文切换；video_mcp_url 使用 str? 避免默认空字符串触发 expected a URL)
 schema:
   license_key: "password?"
-  video_mcp_url: "url?"
+  video_mcp_url: "str?"
   video_mcp_token: "password?"
 
 # Supervisor Watchdog 健康检查 (绑定原生 /health)

@@ -2,3 +2,9 @@ configuration:
   license_key:
     name: "商业授权码"
     description: "可选。在此填入购买的正版授权码（例如 AURA-PRO-XXXX-XXXX-XXXX-XXXX）。保存后加载项在启动时将自动联网激活，并在版本更新后永久自动继承。输入后默认密文遮罩，可点击右侧眼睛切换明文。"
+  video_mcp_url:
+    name: "Aura Video MCP 地址"
+    description: "可选。如需接入 Aura Video MCP 视频分析服务，请填写完整服务端 URL（例如 http://192.168.1.100:8080/mcp）；不使用可留空。"
+  video_mcp_token:
+    name: "Aura Video MCP 密钥"
+    description: "可选。配合 Aura Video MCP 地址使用的访问令牌（Token）；不使用可留空。输入后默认密文遮罩，可点击右侧眼睛切换明文。"
