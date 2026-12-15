@@ -64,11 +64,12 @@ ask_user() {
     local default_val="$2"
     local val=""
     if [ -t 0 ]; then
-        read -p "$prompt" val || true
+        read -r -p "$prompt" val || true
     elif (exec </dev/tty) 2>/dev/null; then
-        read -p "$prompt" val </dev/tty 2>/dev/null || true
+        printf "%s" "$prompt" >/dev/tty 2>/dev/null || true
+        read -r val </dev/tty 2>/dev/null || true
     else
-        read val 2>/dev/null || true
+        read -r val 2>/dev/null || true
     fi
     echo "${val:-$default_val}"
 }
@@ -492,12 +493,24 @@ print_msg "${YELLOW}[3/3] 是否开启内置 HTTPS 加密端口? (可选配置)$
 print_msg "  ${CYAN}说明:${NC} 仅在需要接入【智能音箱语音网关 (Voice_bridge)】或浏览器语音调试时才需要 HTTPS。"
 print_msg "        常规管理面板、手机 App 与出站型 MCP 工具使用 HTTP 8125 即可，无需开启。"
 print_msg "        若暂不开启，后期可随时取消 docker-compose.yml 中对应行前的 # 注释来启用。"
+print_msg "  ${CYAN}[y]${NC} 立即开启内置 HTTPS 端口 (将引导设置端口号，默认 18443)"
+print_msg "  ${CYAN}[N]${NC} 暂不开启 HTTPS (推荐: 常规使用 HTTP 8125 即可) [默认]"
 print_msg " ------------------------------------------------------------------"
 ENABLE_HTTPS="false"
 CHOSEN_HTTPS_PORT="0"
-HTTPS_CHOICE=$(ask_user "是否现在启用 HTTPS 端口? [y/N] (直接回车默认: N): " "N")
+HTTPS_CHOICE=$(ask_user "是否现在启用 HTTPS 端口? [y/N] (输入 y/是 开启，直接回车默认 N): " "N")
+HTTPS_CHOICE_TRIMMED=$(printf "%s" "$HTTPS_CHOICE" | tr -d '[:space:]')
 
-if [ "$HTTPS_CHOICE" = "y" ] || [ "$HTTPS_CHOICE" = "Y" ]; then
+case "$HTTPS_CHOICE_TRIMMED" in
+    y|Y|yes|YES|Yes|是)
+        HTTPS_CHOICE="y"
+        ;;
+    *)
+        HTTPS_CHOICE="N"
+        ;;
+esac
+
+if [ "$HTTPS_CHOICE" = "y" ]; then
     while true; do
         INPUT_HTTPS_PORT=$(ask_user "请输入 HTTPS 监听端口号 (推荐 18443，输入 0 跳过暂不开启) [默认: 18443]: " "18443")
         if [ "$INPUT_HTTPS_PORT" = "0" ]; then

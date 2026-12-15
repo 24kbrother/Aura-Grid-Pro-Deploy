@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.29-pro (2026-12-15)
+
+Aura Grid Pro 1.9.29 修复了 Home Assistant Add-on（Ingress 反代）模式下户型图、图标与房间壁纸静态资源加载裂图问题，并完善了语音与 AIGC 合规提示。
+
+### 问题修复与优化
+
+- **HA Ingress 静态资源路径自动补全**。新增统一前端路径解析工具，在 Home Assistant Ingress 环境下自动为 `/floorplans/`、`/icons/`、`/room_images/` 及自定义图标接口路径拼接 `X-Ingress-Path` 前缀，彻底解决上传户型图及预览图裂图问题。
+- **语音与 AIGC 合规校验增强**。完善智能体对话与语音链路中的合规校验与提示。
+
 ## 1.9.28-pro (2026-12-11)
 
 Aura Grid Pro 1.9.28 是自 1.9.27-pro 以来的功能与体验升级版本，重点涵盖原生双栈 HTTP + HTTPS 共享 Socket.IO、语音与 MCP 工具增强、内置双态图标库扩充、Pro 设置页单列重构以及离线设备统计口径对齐。
