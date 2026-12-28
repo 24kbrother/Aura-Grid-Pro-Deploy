@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.9.31-pro (2026-12-28)
+
+Aura Grid Pro 1.9.31 是基于 1.9.30-pro 的稳定性与边界加固版本，解决同房间同时绑定原生 HomeKit 与 Music Assistant 音箱实体导致停止播放被拒绝的问题，补齐 Home Assistant 音箱广播模块的 TV 与 Apple TV 能力过滤边界，并加入 SQLite 启动自动冷备轮转机制。
+
+### 问题修复与优化
+
+- **房间音乐播控多实体分层消歧**。在 `controlRoomMusic` 中按顺序执行消歧，保留现有 Home Assistant 控制与状态核验链路（含 `media_stop` 转 `media_pause` 兜底）：
+  1. 停止播放优先选择 `playing` / `buffering` 活跃实体，忽略残留 `paused` 设备；
+  2. 复用 `MediaDeviceDefault` 房间默认音箱配置：若配置原生 `entityId` 则直接命中，若配置 `maPlayerId` 则精确匹配对应 MA 实体的 `attributes.active_queue`；
+  3. 未配置默认播放器时，仅当归一化名称相同且恰好为 1 个 MA 实体与 1 个原生实体配对时去重为 MA 实体，绝不误合并两台真实独立的音箱；
+  4. 仍需向用户追问且存在同名候选时，自动附带 `entity_id` 便于区分；
+  5. 完整兼容未安装或未配置 Music Assistant 的纯原生 HomeKit 环境（零网络请求、零报错）。
+- **快路径追问与拦截步骤审计完善**。修复快路径在返回追问（`SKIPPED`）或拦截（`BLOCKED`）时未落库 `error` 摘要的问题，与慢路径执行记录保持一致。
+- **HA 音箱广播 TV / Apple TV 过滤边界统一**。为 `HaMediaAnnounceService` 接入 `DeviceProfileService`，在候选音箱列表中默认排除 `apple_tv` 与 `tv` 实体（画像缺失时回退按 `device_class: tv` 与 `source_list` 应用列表规则判定），同时保留此前已手动启用（`enabled: true`）的历史条目，避免升级后静默丢失配置。
+- **SQLite 启动自动冷备轮转**。仅在本次启动自动备份通过 `PRAGMA integrity_check === 'ok'` 校验后执行轮转，默认保留最新 `5` 份 `.sqlite-backup-*` 目录（可通过 `SQLITE_BACKUP_KEEP` 调整，最小 `1`），严格不触碰手动冷备文件 `prod.db.bak_*`；删除异常仅记录警告不阻断启动。
+
+### 升级提示
+
+本版本无新增数据库 Schema 迁移，支持从 `1.9.30-pro` 或更早版本直接平滑升级。
+
+容器镜像支持 `linux/amd64` 和 `linux/arm64`。Docker 与 Home Assistant 加载项均可使用版本标签 `v1.9.31-pro`，加载项使用对应的无 `v` 标签（`1.9.31-pro`）。GHCR 与阿里云 ACR 的 `latest` 已同步至本版。
+
+双架构清单摘要 `sha256:439a131649b0cdd22015046b57190d6cdbefa75e9379a49e208da766bc8ddab9`。
+
 ## 1.9.30-pro (2026-12-28)
 
 Aura Grid Pro 1.9.30 是自 1.9.28-pro / 1.9.29-pro 以来的重要功能升级版本，新增音箱主动推送、定时语音提醒、室内跨房传话、远程全屋与单房广播以及 Home Assistant 媒体音箱（HomePod / Music Assistant）广播通道，并完善了普通成员广播权限与房间路由精度。
